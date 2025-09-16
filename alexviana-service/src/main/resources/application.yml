@@ -1,0 +1,257 @@
+# src/main/resources/application.yml
+# Este arquivo contém as configurações padrão que serão aplicadas em todos os perfis.
+# Para configurações específicas de ambiente (desenvolvimento, produção), use arquivos
+# como application-dev.yml, application-prod.yml ou perfis dentro deste arquivo.
+
+server:
+  port: 8081 # Porta padrão para o microsserviço de cliente
+  servlet:
+    # context-path: /api # Descomente e ajuste se desejar um prefixo para todas as URIs
+  compression:
+    enabled: true # Habilita compressão GZIP para respostas HTTP
+    mime-types: application/json,application/xml,text/html,text/xml,text/plain,text/css,text/javascript # Tipos de MIME a serem comprimidos
+    min-response-size: 2048 # Tamanho mínimo da resposta para compressão (em bytes)
+  shutdown: graceful # Habilita desligamento gracioso para permitir que as requisições em andamento sejam concluídas
+
+spring:
+  application:
+    name: alexviana-cliente-service # Nome da aplicação, usado pelo Eureka, Spring Cloud Config, Actuator, etc.
+  # Define o perfil ativo por padrão. Pode ser sobrescrito por variáveis de ambiente ou argumentos de JVM (-Dspring.profiles.active=prod)
+  profiles:
+    active: dev # Perfil ativo por padrão: 'dev' (desenvolvimento)
+  lifecycle:
+    timeout-per-shutdown-phase: 30s # Tempo limite para cada fase de desligamento gracioso
+  data:
+    mongodb:
+      # Configuração MongoDB padrão. Credenciais e URI devem ser externalizadas em produção.
+      # Usando 'admin:admin' para desenvolvimento local, como no seu exemplo.
+      # PARA PRODUÇÃO: Use variáveis de ambiente como ${MONGODB_URI} ou um gerenciador de segredos.
+      uri: mongodb://admin:admin@127.0.0.1:27017/ebac?authSource=admin&retryWrites=true&w=majority
+      database: cliente # Nome do banco de dados a ser usado
+      # auto-index-creation: Gerenciado por perfil para dev/prod
+  cloud:
+    config:
+      uri: http://localhost:8888 # URI do Spring Cloud Config Server (para desenvolvimento local)
+      fail-fast: true # Falha rápido se o servidor de configuração não estiver disponível na inicialização
+      # Importação de propriedades do Config Server. 'optional' significa que a aplicação pode iniciar
+      # mesmo se o Config Server não estiver disponível, mas é útil para ter controle.
+      import-check:
+        enabled: true
+    # Configurações para o Discovery Service (ex: Eureka)
+    # Descomente e configure se estiver usando um Discovery Server
+    # eureka:
+    #   client:
+    #     serviceUrl:
+    #       defaultZone: http://localhost:8761/eureka
+    #   instance:
+    #     preferIpAddress: true # Registra o IP ao invés do hostname no Eureka
+
+  # Configurações do Spring Web MVC
+  mvc:
+    pathmatch:
+      # Estratégia de correspondência de caminho. 'ant_path_matcher' é legado, 'matching_strategy' é mais moderno.
+      # Para Spring Boot 2.x, 'ant_path_matcher' é o padrão. Para Spring Boot 3.x+, 'path_pattern_parser' é o padrão.
+      # Ajuste conforme a versão do Spring Boot e necessidades.
+      matching-strategy: ant_path_matcher # Ou 'path_pattern_parser' para Spring Boot 3+
+
+  # Configurações de Internacionalização (i18n)
+  messages:
+    basename: messages/messages # Caminho base para arquivos de mensagens (ex: messages_en.properties)
+    encoding: UTF-8 # Codificação dos arquivos de mensagens
+    cache-duration: 1h # Tempo de cache para os arquivos de mensagens
+
+  # Configurações Jackson para JSON (data/hora, formatação)
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false # Não serializa datas como timestamps, mas sim como ISO 8601 strings
+      indent-output: true # Habilita indentação bonita no JSON (útil para desenvolvimento)
+    deserialization:
+      fail-on-unknown-properties: false # Não falha se houver propriedades JSON desconhecidas
+
+# ===================================================================
+# Actuator (Monitoramento e Gerenciamento)
+# ===================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        # Endpoints expostos via HTTP. Para produção, considere expor apenas os necessários e com segurança.
+        # '*' expõe todos para dev, 'health,info' é um bom ponto de partida para prod.
+        include: health,info,metrics,prometheus # Expondo métricas e prometheus para observabilidade
+      base-path: /actuator # Caminho base para os endpoints do Actuator
+  endpoint:
+    health:
+      show-details: always # 'always' em dev, 'when_authorized' ou 'never' em prod para detalhes da saúde
+      show-components: always # Mostrar detalhes dos componentes de saúde
+    info:
+      enabled: true # Habilita o endpoint /actuator/info
+    metrics:
+      enabled: true # Habilita o endpoint /actuator/metrics
+    prometheus:
+      enabled: true # Habilita o endpoint /actuator/prometheus para integração com Prometheus
+  info:
+    env: # Adiciona informações de ambiente ao endpoint /actuator/info
+      enabled: true
+    java: # Adiciona informações da JVM
+      enabled: true
+    os: # Adiciona informações do SO
+      enabled: true
+
+# ===================================================================
+# Logging
+# ===================================================================
+logging:
+  level:
+    root: INFO # Nível de log padrão para toda a aplicação
+    com.alexviana: DEBUG # Nível de log mais detalhado para o pacote da sua aplicação
+    org.springframework: INFO # Nível de log para o framework Spring
+    org.hibernate: INFO # Nível de log para o Hibernate/JPA
+    org.mongodb.driver: INFO # Nível de log para o driver MongoDB
+  pattern:
+    console: "%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) %clr(${PID}){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40c{1.}){cyan} %clr(:){faint} %m%n%clr(%-40.40ex{full}){red}"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p ${PID} --- [%t] %-40.40c{1.} : %m%n%ex"
+  file:
+    # Para produção, defina um nome de arquivo e diretório específico.
+    # Ex: name: /var/log/alexviana-cliente-service/application.log
+    max-size: 10MB # Tamanho máximo do arquivo de log antes de rotacionar
+    max-history: 7 # Número de arquivos de log rotacionados a serem mantidos
+
+# ===================================================================
+# OpenAPI (Swagger/Swagger UI) Configuration
+# ===================================================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs # Caminho para a documentação OpenAPI em formato JSON/YAML
+  swagger-ui:
+    path: /swagger-ui.html # Caminho para a interface de usuário do Swagger UI
+    disable-swagger-default-url: true # Desabilita a URL padrão do Swagger (se for customizada)
+    operations-sorter: method # Ordena as operações por método HTTP
+    tags-sorter: alpha # Ordena as tags alfabeticamente
+    try-it-out-enabled: true # Habilita o botão "Try it out"
+  # Informações básicas da sua API para o Swagger
+  info:
+    title: Microsserviço de Cliente - API
+    description: API para gerenciamento de clientes no sistema Alex Viana.
+    version: 1.0.0 # Versão da API (pode ser o mesmo da application-version)
+    contact:
+      name: Alex Viana
+      email: seu.email@example.com
+    license:
+      name: Apache 2.0
+      url: http://www.apache.org/licenses/LICENSE-2.0.html
+  # Pacotes a serem escaneados pelo Swagger para encontrar os endpoints da API
+  packages-to-scan: com.alexviana.alexvianamicroservice.controller # Ajuste para o pacote dos seus controllers
+
+# ===================================================================
+# Configurações de CORS (Cross-Origin Resource Sharing)
+# ===================================================================
+# Útil quando o frontend está em um domínio diferente
+cors:
+  allowed-origins: http://localhost:4200,http://localhost:3000 # Exemplos: Angular, React. Use "*" para desenvolvimento se necessário (não recomendado para prod)
+  allowed-methods: GET,POST,PUT,DELETE,PATCH,OPTIONS # Métodos HTTP permitidos
+  allowed-headers: Authorization,Content-Type,Accept # Cabeçalhos permitidos
+  exposed-headers: Location # Cabeçalhos que o navegador pode expor
+  allow-credentials: true # Permite envio de cookies/cabeçalhos de autorização
+  max-age: 3600 # Tempo em segundos que o resultado de uma solicitação preflight pode ser armazenado em cache
+
+# ===================================================================
+# Configurações do Feign Client (se você usa para se comunicar com outros microsserviços)
+# ===================================================================
+# Descomente e ajuste conforme a necessidade
+# feign:
+#   client:
+#     config:
+#       default: # Configurações padrão para todos os clientes Feign
+#         connectTimeout: 5000 # Tempo limite de conexão em ms
+#         readTimeout: 5000 # Tempo limite de leitura em ms
+#         loggerLevel: basic # Nível de log para requisições Feign (none, basic, headers, full)
+#   # spring.cloud.openfeign.circuitbreaker.enabled: true # Habilita Circuit Breaker com Feign (se Resilience4j estiver configurado)
+
+# ===================================================================
+# Propriedades específicas da aplicação
+# ===================================================================
+application:
+  version: 1.0.0 # Versão da aplicação (já existia no seu arquivo, mas movi para cá)
+  description: Microsserviço responsável pelo cadastro e gerenciamento de clientes.
+  author: Alex Viana
+
+
+---
+# Perfil 'dev' (desenvolvimento)
+# Ativado quando spring.profiles.active=dev (ou padrão se não especificado)
+spring:
+  config:
+    activate:
+      on-profile: dev
+  data:
+    mongodb:
+      auto-index-creation: true # Cria índices automaticamente, útil para desenvolvimento
+  cloud:
+    config:
+      uri: http://localhost:8888 # URI do Config Server para desenvolvimento local
+
+logging:
+  level:
+    root: DEBUG # Mais detalhes em desenvolvimento
+    com.alexviana: DEBUG # Nível de log mais detalhado para o pacote da sua aplicação
+  file:
+    name: logs/alexviana-cliente-service-dev.log # Log para arquivo local em dev
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*" # Expor todos os endpoints do Actuator para facilitar o desenvolvimento
+
+# ===================================================================
+# Perfil 'prod' (produção)
+# Ativado quando spring.profiles.active=prod
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  data:
+    mongodb:
+      auto-index-creation: false # Desabilitar criação automática de índices em produção para controle manual e performance
+      # Recomenda-se usar variáveis de ambiente ou um serviço de segredos como HashiCorp Vault para credenciais em produção
+      uri: ${MONGODB_URI:mongodb://usuario_prod:senha_prod@seumongodb.com:27017/prod_db?authSource=admin} # Exemplo de URI para produção, use variável de ambiente
+      database: cliente_prod # Nome do banco de dados para produção
+  cloud:
+    config:
+      uri: ${CONFIG_SERVER_URI:http://config-server-service:8888} # URI do Config Server em produção (via variável de ambiente ou URL de serviço)
+    # eureka:
+    #   client:
+    #     serviceUrl:
+    #       defaultZone: ${EUREKA_SERVER_URI:http://eureka-server-service:8761/eureka} # URI do Eureka Server em produção
+
+logging:
+  level:
+    root: INFO # Nível de log padrão para produção
+    com.alexviana: INFO # Nível de log para o pacote da sua aplicação em produção
+  file:
+    name: /var/log/alexviana-cliente-service/application.log # Caminho padrão para logs em produção
+    # Para sistemas mais complexos, considere integração com um sistema de log centralizado (ELK, Grafana Loki, etc.)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Em produção, exponha apenas o necessário e proteja os endpoints com segurança!
+        include: health,info,metrics,prometheus # Somente endpoints essenciais para monitoramento
+  endpoint:
+    health:
+      show-details: when_authorized # Mostrar detalhes da saúde apenas com autorização
+    info:
+      enabled: true # Informações básicas
+    metrics:
+      enabled: true
+    prometheus:
+      enabled: true
+
+cors:
+  allowed-origins: https://seu-frontend-em-producao.com # Domínio real do frontend em produção
+  allowed-methods: GET,POST,PUT,DELETE,PATCH # Métodos HTTP permitidos
+  allowed-headers: Authorization,Content-Type # Cabeçalhos permitidos
+  allow-credentials: true
+  max-age: 3600
